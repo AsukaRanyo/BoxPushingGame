@@ -1,0 +1,10 @@
+.git
+.github
+Saved
+Tools/.venv
+Tools/htmlcov
+Tools/coverage.xml
+Tools/.coverage
+Tools/.pytest_cache
+Tools/**/__pycache__
+**/*.pyc

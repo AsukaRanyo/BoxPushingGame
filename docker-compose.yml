@@ -1,0 +1,17 @@
+services:
+  qa-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      QA_REPORT_DIR: /data/QAReports/api
+      QA_MAX_UPLOAD_BYTES: "2097152"
+      QA_MAX_BATCH_FILES: "20"
+    volumes:
+      - qa_reports:/data/QAReports
+    restart: unless-stopped
+
+volumes:
+  qa_reports:
