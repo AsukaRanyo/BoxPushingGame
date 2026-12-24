@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PushBox QA · 推箱子关卡质量保障平台</title>
+  <style>
+    :root { --navy:#1f3864; --blue:#2e75b6; --bg:#f2f5fa; --ok:#137333; --bad:#b3261e; --warn:#8a5a00; --line:#dce5f1; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif; color:#243247; background:var(--bg); }
+    .shell { max-width: 920px; margin: 0 auto; padding: 32px 20px 48px; }
+    header h1 { margin: 0 0 8px; color: var(--navy); font-size: 28px; letter-spacing: .3px; }
+    header p { margin: 0; color:#5d6b80; line-height: 1.7; }
+    .tag { display:inline-block; margin-bottom:12px; font-size:12px; color:var(--blue); font-weight:700; letter-spacing:1px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 22px rgba(31,56,100,.07); padding:22px; margin-top:20px; }
+    .upload-row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+    input[type=file] { flex:1 1 260px; padding:10px 12px; border:1px dashed #b9c8dc; border-radius:8px; background:#f8fbff; font-size:14px; }
+    button { border:0; border-radius:8px; background:var(--blue); color:#fff; padding:11px 20px; font-size:14px; font-weight:600; cursor:pointer; }
+    button:hover { background:#245c92; }
+    button:disabled { opacity:.55; cursor:not-allowed; }
+    .hint { margin:12px 0 0; color:#8190a4; font-size:12px; line-height:1.6; }
+    .error-banner { margin-top:14px; padding:10px 12px; border-radius:8px; background:#fdecea; color:var(--bad); font-size:13px; }
+    .result-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    .result-head h2 { margin:0; color:var(--navy); font-size:20px; }
+    .badge { border-radius:999px; padding:5px 12px; font-size:13px; font-weight:700; }
+    .badge.ok { color:var(--ok); background:#e6f4ea; }
+    .badge.bad { color:var(--bad); background:#fdecea; }
+    .summary { color:#68768a; font-size:13px; margin-top:8px; }
+    .metrics { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:18px; }
+    .metric { background:#f4f8fd; border-radius:8px; padding:12px; text-align:center; }
+    .metric span { display:block; color:#7a8799; font-size:12px; }
+    .metric strong { display:block; color:var(--navy); font-size:22px; margin-top:4px; }
+    h3 { margin:22px 0 8px; font-size:15px; color:var(--navy); }
+    #issues-list { list-style:none; padding:0; margin:0; }
+    #issues-list li { padding:8px 0; border-top:1px dashed var(--line); font-size:13px; line-height:1.55; }
+    #issues-list li.error { color:var(--bad); }
+    #issues-list li.warning { color:var(--warn); }
+    #issues-list li.ok-row { color:var(--ok); border-top:0; }
+    #issues-list code { background:#eef3f9; border-radius:3px; padding:1px 5px; font-size:12px; color:#374b64; }
+    .actions { display:flex; gap:12px; margin-top:18px; flex-wrap:wrap; }
+    .btn-link { display:inline-block; padding:10px 16px; border-radius:8px; text-decoration:none; font-size:14px; font-weight:600; border:1px solid var(--blue); color:var(--blue); background:#fff; }
+    .btn-link.primary { background:var(--blue); color:#fff; }
+    .btn-link:hover { filter:brightness(.96); }
+    footer { margin-top:20px; color:#8a97aa; font-size:12px; line-height:1.7; }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+<main class="shell">
+  <header>
+    <div class="tag">PUSHBOX QA SERVICE</div>
+    <h1>推箱子关卡质量保障平台</h1>
+    <p>上传 Unreal DataTable 兼容 CSV，自动校验玩家/箱子/目标等规则并验证关卡是否可解，生成可查看、可下载的 JSON / HTML 报告。</p>
+  </header>
+
+  <section class="card" aria-label="上传关卡">
+    <div class="upload-row">
+      <input id="file-input" type="file" accept=".csv,text/csv" aria-label="选择关卡 CSV 文件">
+      <button id="validate-button" type="button">开始校验</button>
+    </div>
+    <p class="hint">输入格式：行命名, LevelNum, X, Y, ActorType。文件不超过 2 MB；不会修改原始 CSV。</p>
+    <div id="request-error" class="error-banner" role="alert" hidden></div>
+  </section>
+
+  <section id="result-card" class="card" aria-live="polite" hidden>
+    <div class="result-head">
+      <h2>校验结果</h2>
+      <span id="status-text" class="badge"></span>
+    </div>
+    <p id="summary-text" class="summary"></p>
+    <div class="metrics">
+      <div class="metric"><span>可解性</span><strong id="solvable-text">—</strong></div>
+      <div class="metric"><span>最少推箱</span><strong id="pushes-text">—</strong></div>
+      <div class="metric"><span>搜索状态</span><strong id="states-text">0</strong></div>
+    </div>
+    <h3>问题列表</h3>
+    <ul id="issues-list"></ul>
+    <div class="actions">
+      <a id="view-report-link" class="btn-link" href="#" target="_blank" rel="noopener">查看报告</a>
+      <a id="download-report-link" class="btn-link primary" href="#" download>下载报告</a>
+    </div>
+  </section>
+
+  <footer>
+    API: <code>POST /api/levels/validate</code> · <code>GET /api/levels/{{id}}/report</code> · <code>GET /docs</code> 查看 OpenAPI 文档
+  </footer>
+</main>
+<script>
+  (function () {
+    var fileInput = document.getElementById('file-input');
+    var button = document.getElementById('validate-button');
+    var requestError = document.getElementById('request-error');
+    var resultCard = document.getElementById('result-card');
+    var statusText = document.getElementById('status-text');
+    var summaryText = document.getElementById('summary-text');
+    var solvableText = document.getElementById('solvable-text');
+    var pushesText = document.getElementById('pushes-text');
+    var statesText = document.getElementById('states-text');
+    var issuesList = document.getElementById('issues-list');
+    var viewLink = document.getElementById('view-report-link');
+    var downloadLink = document.getElementById('download-report-link');
+
+    function showRequestError(message) {
+      requestError.textContent = message;
+      requestError.hidden = false;
+    }
+
+    function appendIssue(issue, cls) {
+      var li = document.createElement('li');
+      li.className = cls;
+      var code = document.createElement('code');
+      code.textContent = issue.code;
+      li.appendChild(code);
+      li.appendChild(document.createTextNode('  ' + issue.message + (issue.x !== null && issue.x !== undefined ? ' (' + issue.x + ', ' + issue.y + ')' : '')));
+      issuesList.appendChild(li);
+    }
+
+    function render(data) {
+      resultCard.hidden = false;
+      statusText.textContent = data.passed ? '通过' : '未通过';
+      statusText.className = 'badge ' + (data.passed ? 'ok' : 'bad');
+      var dims = (data.width && data.height) ? data.width + ' × ' + data.height : '无法解析网格';
+      summaryText.textContent = data.source + ' · ' + dims + ' · ' + data.errors.length + ' 个错误 / ' + data.warnings.length + ' 个警告';
+      solvableText.textContent = data.solvable === true ? '可解' : (data.solvable === false ? '无解' : '未判定');
+      solvableText.style.color = data.solvable === false ? 'var(--bad)' : 'var(--navy)';
+      pushesText.textContent = data.pushes === null || data.pushes === undefined ? '—' : String(data.pushes);
+      statesText.textContent = String(data.states_explored || 0);
+      issuesList.textContent = '';
+      if (!data.errors.length && !data.warnings.length) {
+        var ok = document.createElement('li');
+        ok.className = 'ok-row';
+        ok.textContent = '未发现问题';
+        issuesList.appendChild(ok);
+      } else {
+        data.errors.forEach(function (issue) { appendIssue(issue, 'error'); });
+        data.warnings.forEach(function (issue) { appendIssue(issue, 'warning'); });
+      }
+      viewLink.href = data.report_url + '?format=html';
+      downloadLink.href = data.report_url + '?format=html&download=true';
+      downloadLink.setAttribute('download', 'qa_report_' + data.id.slice(0, 8) + '.html');
+    }
+
+    async function runValidation() {
+      requestError.hidden = true;
+      var file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        showRequestError('请先选择一个 CSV 文件');
+        return;
+      }
+      button.disabled = true;
+      button.textContent = '校验中…';
+      try {
+        var fd = new FormData();
+        fd.append('file', file);
+        var response = await fetch('/api/levels/validate', { method: 'POST', body: fd });
+        var data = await response.json();
+        if (!response.ok) {
+          resultCard.hidden = true;
+          showRequestError(data.message || '请求失败');
+          return;
+        }
+        render(data);
+      } catch (err) {
+        resultCard.hidden = true;
+        showRequestError('无法连接服务：' + err.message);
+      } finally {
+        button.disabled = false;
+        button.textContent = '开始校验';
+      }
+    }
+
+    button.addEventListener('click', runValidation);
+    fileInput.addEventListener('change', function () { resultCard.hidden = true; requestError.hidden = true; });
+  })();
+</script>
+</body>
+</html>

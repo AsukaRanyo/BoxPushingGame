@@ -9,3 +9,22 @@
 
 注意UE5 编辑器通常需要手动刷新 Content Browser 或对目标 DataTable 执行重新导入，才能把新的 CSV 应用到 DT_GameDataTable 资产上。
 示例文件：demo1.csv
+
+**质量校验（2026-12 新增）**
+
+- 点击 **校验当前关卡**：检查玩家数量、箱子/目标数量、关卡号，并运行推箱子 BFS 判断是否可解；右侧面板显示可解性、最少推箱数、搜索状态数与错误列表。
+- 点击 **导入 CSV**：读取已有 `DT_GameDataTable/*.csv` 进入编辑器；解析失败会给出错误提示。导入成功会自动校验。
+- 校验会随编辑自动失效；**导出 CSV 前会自动重新校验**，未通过时会弹出确认。
+- 错误坐标会在网格上以橙色描边标出；如 "达到状态上限" 会显示“未判定”，不等同于“无解”。
+- 浏览器端规则与 `Tools/qa_toolkit`（Python）保持一致；Python 版还支持目录批量扫描、JSON/HTML 报告与 CI 退出码。
+- 运行浏览器端引擎测试：`node HtmlEditor/tests/qa_engine.test.js`（需 Node.js）。
+
+**Python 批量校验**
+
+在 BoxPushingGame 根目录下运行：
+
+```bash
+python Tools/run_qa.py
+```
+
+结果写入 `Saved/QAReports/qa_report.json` 与 `qa_report.html`；也可在 Unreal Editor 的 Python 控制台执行 `import level_qa; level_qa.run()`（`Content/Python/level_qa.py`）。

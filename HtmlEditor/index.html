@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>推箱子关卡编辑器</title>
+  <title>推箱子关卡编辑器 · 质量校验</title>
   <link rel="stylesheet" href="styles.css" />
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 </head>
@@ -14,9 +14,11 @@
       <div class="controls">
         <label>宽度: <input type="number" v-model.number="newCols" min="3" max="50" /></label>
         <label>高度: <input type="number" v-model.number="newRows" min="3" max="50" /></label>
-        <label>LevelNum: <input type="number" v-model.number="levelNum" min="1" /></label>
+        <label>LevelNum: <input type="number" v-model.number="levelNum" min="1" @input="invalidateValidation" /></label>
         <button @click="applyGridSize">调整网格</button>
         <button @click="resetGrid">重置</button>
+        <button class="primary" @click="runValidation">校验当前关卡</button>
+        <label class="file-btn">导入 CSV<input type="file" accept=".csv,text/csv" @change="importCSVFile" hidden /></label>
         <button @click="chooseSaveDir">选择导出目录</button>
         <button @click="exportCSV">导出 CSV</button>
       </div>
@@ -45,7 +47,7 @@
       <main class="grid-wrap">
         <div class="grid" @mouseleave="mouseDown=false">
           <div class="cell" v-for="(cell, idx) in flatGrid" :key="idx"
-               :class="cell.type"
+               :class="[cell.type, { 'cell-issue': issueCellKeys.has(cell.x + ',' + cell.y) }]"
                :title="cellInfo(cell)"
                @dragover.prevent
                @drop="onDrop($event, cell.x, cell.y)"
@@ -59,9 +61,44 @@
           </div>
         </div>
       </main>
+
+      <aside class="qa-panel">
+        <div class="qa-head">
+          <h3>质量校验</h3>
+          <span class="qa-badge" :class="validation.checked ? (validation.passed ? 'ok' : 'bad') : 'idle'">
+            {{ !validation.checked ? '未校验' : (validation.passed ? '通过' : '未通过') }}
+          </span>
+        </div>
+
+        <template v-if="validation.checked">
+          <div class="qa-metrics">
+            <div><span>可解性</span><strong :class="{ 'bad-text': validation.solvable === false }">{{ solvableLabel }}</strong></div>
+            <div><span>最少推箱</span><strong>{{ validation.pushes === null ? '—' : validation.pushes }}</strong></div>
+            <div><span>搜索状态</span><strong>{{ validation.states }}</strong></div>
+          </div>
+          <div class="qa-summary">
+            <span class="err">{{ validationErrorCount }} 个错误</span>
+            <span> · </span>
+            <span class="warn">{{ validationWarningCount }} 个警告</span>
+            <span v-if="validation.durationMs"> · {{ validation.durationMs }} ms</span>
+          </div>
+
+          <ul class="issue-list" v-if="validation.issues.length">
+            <li v-for="(issue, idx) in validation.issues" :key="idx" :class="issue.severity">
+              <code>{{ issue.code }}</code>
+              <span>{{ issue.message }}<template v-if="issue.x !== null"> ({{ issue.x }}, {{ issue.y }})</template></span>
+            </li>
+          </ul>
+          <p class="qa-ok" v-else>结构、规则校验通过，关卡可解。</p>
+          <p class="qa-hint" v-if="validation.solvable === null">达到状态上限时“未判定”不等同于无解。</p>
+        </template>
+        <p class="qa-empty" v-else>编辑关卡后点击“校验当前关卡”，或导入已有 CSV 自动校验。</p>
+        <p class="qa-hint">编辑会清空旧结果；导出前会自动重新校验。橙色描边表示错误坐标。</p>
+      </aside>
     </section>
   </div>
 
+  <script src="qa-engine.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

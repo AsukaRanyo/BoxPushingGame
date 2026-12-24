@@ -24,6 +24,47 @@ createApp({
       ],
     });
 
+    const validation = reactive({
+      checked: false,
+      passed: false,
+      issues: [],
+      solvable: null,
+      pushes: null,
+      states: 0,
+      note: '',
+      durationMs: 0,
+    });
+
+    function invalidateValidation() {
+      validation.checked = false;
+      validation.passed = false;
+      validation.issues = [];
+      validation.solvable = null;
+      validation.pushes = null;
+      validation.states = 0;
+      validation.note = '';
+      validation.durationMs = 0;
+    }
+
+    function runValidation() {
+      const t0 = performance.now();
+      const result = window.PushBoxQA.analyzeState({
+        cols: state.cols,
+        rows: state.rows,
+        levelNum: getExportLevelNum(),
+        grid: state.grid,
+      });
+      validation.checked = true;
+      validation.passed = result.passed;
+      validation.issues = result.issues;
+      validation.solvable = result.solvable;
+      validation.pushes = result.pushes;
+      validation.states = result.states;
+      validation.note = result.note;
+      validation.durationMs = Math.round(performance.now() - t0);
+      return result;
+    }
+
     function initGrid() {
       state.grid = [];
       for (let y = 0; y < state.rows; y++) {
@@ -34,6 +75,7 @@ createApp({
         state.grid.push(row);
       }
       applyGridCss();
+      invalidateValidation();
     }
 
     function applyGridCss(){
@@ -82,6 +124,7 @@ createApp({
         for(let r of state.grid) for(let c of r) if(c.type==='Player') c.type='Empty';
       }
       cell.type = type;
+      invalidateValidation();
     }
 
     function selectType(type){ currentType.value = type }
@@ -112,6 +155,7 @@ createApp({
       if(cell.type === 'Empty') return;
       pushHistory();
       cell.type = 'Empty';
+      invalidateValidation();
     }
 
     function applyGridSize(){
@@ -137,6 +181,7 @@ createApp({
       newCols.value = cols;
       newRows.value = rows;
       applyGridCss();
+      invalidateValidation();
     }
 
     function undo(){
@@ -146,6 +191,7 @@ createApp({
       state.cols = prev.cols;
       state.rows = prev.rows;
       applyGridCss();
+      invalidateValidation();
     }
 
     function getExportLevelNum(){
@@ -182,6 +228,12 @@ createApp({
 
     async function exportCSV(){
       const exportLevelNum = getExportLevelNum();
+      if (!validation.checked) runValidation();
+      if (!validation.passed) {
+        const errors = validation.issues.filter(function (i) { return i.severity === 'error'; }).length;
+        const proceed = window.confirm('当前关卡校验未通过（' + errors + ' 个错误）。仍然导出？');
+        if (!proceed) return;
+      }
       const rows = [];
       rows.push(['行命名','LevelNum','X','Y','ActorType'].join(','));
       let seq = 1;
@@ -211,6 +263,64 @@ createApp({
       downloadCSV(fileName, csv);
     }
 
+    async function importCSVFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = window.PushBoxQA.parseCsvText(text);
+        const parseErrors = parsed.issues.filter(function (i) { return i.severity === 'error'; });
+        if (parseErrors.length || !parsed.grid) {
+          validation.checked = true;
+          validation.passed = false;
+          validation.issues = parsed.issues;
+          validation.solvable = null;
+          validation.pushes = null;
+          validation.states = 0;
+          validation.note = '';
+          validation.durationMs = 0;
+          alert('CSV 导入失败：\n' + parseErrors.map(function (i) { return i.message; }).join('\n'));
+          return;
+        }
+        pushHistory();
+        state.cols = parsed.width;
+        state.rows = parsed.height;
+        state.levelNum = parsed.levelNum;
+        newCols.value = parsed.width;
+        newRows.value = parsed.height;
+        state.grid = parsed.grid.map(function (row, y) {
+          return row.map(function (type, x) { return { x, y, type }; });
+        });
+        applyGridCss();
+        runValidation();
+      } catch (err) {
+        alert('CSV 导入失败：' + err);
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    const issueCellKeys = computed(function () {
+      const keys = new Set();
+      for (const issue of validation.issues) {
+        if (Number.isInteger(issue.x) && Number.isInteger(issue.y)) {
+          keys.add(issue.x + ',' + issue.y);
+        }
+      }
+      return keys;
+    });
+    const validationErrorCount = computed(function () {
+      return validation.issues.filter(function (i) { return i.severity === 'error'; }).length;
+    });
+    const validationWarningCount = computed(function () {
+      return validation.issues.filter(function (i) { return i.severity === 'warning'; }).length;
+    });
+    const solvableLabel = computed(function () {
+      if (validation.solvable === true) return '可解';
+      if (validation.solvable === false) return '无解';
+      return '未判定';
+    });
+
     const hoverInfo = computed(() => state.hoverCell ? cellInfo(state.hoverCell) : '无');
 
     return {
@@ -218,6 +328,12 @@ createApp({
       currentType,
       newCols,
       newRows,
+      validation,
+      validationIssues: computed(function () { return validation.issues; }),
+      validationErrorCount,
+      validationWarningCount,
+      solvableLabel,
+      issueCellKeys,
       initGrid,
       flatGrid,
       dragStart,
@@ -230,6 +346,9 @@ createApp({
       resetGrid,
       clearCell,
       exportCSV,
+      importCSVFile,
+      runValidation,
+      invalidateValidation,
       chooseSaveDir,
       applyGridCss,
       applyGridSize,

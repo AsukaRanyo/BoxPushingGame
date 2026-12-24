@@ -12,3 +12,10 @@ Saved
 *.suo
 *.xcodeproj
 *.xcworkspace
+
+# Local Python / QA environment
+.venv/
+__pycache__/
+.pytest_cache/
+.coverage
+htmlcov/
