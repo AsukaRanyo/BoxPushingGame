@@ -147,3 +147,82 @@ def test_missing_file_field_returns_422_unified_error(live_server):
     assert response.status_code == 422
     assert set(response.json().keys()) == {"code", "message", "x", "y"}
     assert response.json()["code"] == "REQUEST_INVALID"
+
+
+def test_batch_validate_returns_table_data_and_downloadable_reports(live_server):
+    files = [
+        ("files", ("level_1.csv", (DATA_DIR / "level_1.csv").read_bytes(), "text/csv")),
+        ("files", ("demo1.csv", (DATA_DIR / "demo1.csv").read_bytes(), "text/csv")),
+    ]
+    response = requests.post(live_server + "/api/levels/validate-batch", files=files, timeout=15)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 2
+    assert data["passed"] == 2
+    assert data["failed"] == 0
+    assert [r["source"] for r in data["results"]] == ["level_1.csv", "demo1.csv"]
+    assert data["results"][0]["pushes"] == 4
+    assert data["results"][1]["pushes"] == 1
+    assert data["report_url"] == f"/api/batches/{data['id']}/report"
+
+    json_report = requests.get(live_server + data["report_url"], timeout=15)
+    assert json_report.status_code == 200
+    payload = json_report.json()
+    assert payload["total"] == 2 and payload["passed"] == 2 and payload["failed"] == 0
+    assert len(payload["results"]) == 2
+
+    html_report = requests.get(live_server + data["report_url"] + "?format=html", timeout=15)
+    assert html_report.status_code == 200
+    assert "推箱子关卡质量报告" in html_report.text
+    assert "level_1.csv" in html_report.text and "demo1.csv" in html_report.text
+
+    for suffix, expected_type in (("?format=html&download=true", "text/html"),
+                                  ("?format=json&download=true", "application/json")):
+        download = requests.get(live_server + data["report_url"] + suffix, timeout=15)
+        assert download.status_code == 200
+        assert expected_type in download.headers["content-type"]
+        assert "attachment" in download.headers["content-disposition"]
+
+
+def test_batch_shows_failed_rows_and_error_codes(live_server):
+    files = [
+        ("files", ("good.csv", (DATA_DIR / "demo1.csv").read_bytes(), "text/csv")),
+        ("files", ("empty.csv", b"", "text/csv")),
+    ]
+    response = requests.post(live_server + "/api/levels/validate-batch", files=files, timeout=15)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 2 and data["passed"] == 1 and data["failed"] == 1
+    bad = [r for r in data["results"] if r["source"] == "empty.csv"][0]
+    assert bad["passed"] is False
+    assert bad["errors"][0]["code"] == "CSV005"
+    assert_issue_shape(bad["errors"])
+
+
+def test_project_status_and_one_click_validate_all(live_server):
+    status = requests.get(live_server + "/api/project/status", timeout=15)
+    assert status.status_code == 200
+    project = status.json()
+    assert project["project"] == "BoxPushingGame"
+    assert project["level_count"] == 5
+    assert "level_1.csv" in project["level_names"]
+    assert project["editor_url"] == "/editor/"
+
+    response = requests.post(live_server + "/api/project/validate-all", timeout=30)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 5 and data["passed"] == 5 and data["failed"] == 0
+    assert sorted(r["source"] for r in data["results"]) == sorted(project["level_names"])
+    assert all(r["passed"] and r["solvable"] for r in data["results"])
+    assert data["report_url"].startswith("/api/batches/")
+
+    refreshed = requests.get(live_server + "/api/project/status", timeout=15).json()
+    assert refreshed["report_html_url"] == "/reports/qa_report.html"
+    assert refreshed["report_json_url"] == "/reports/qa_report.json"
+
+    html = requests.get(live_server + "/reports/qa_report.html", timeout=15)
+    assert html.status_code == 200
+    assert "推箱子关卡质量报告" in html.text
+    editor = requests.get(live_server + "/editor/", timeout=15)
+    assert editor.status_code == 200
+    assert "推箱子关卡编辑器" in editor.text

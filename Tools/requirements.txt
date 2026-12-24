@@ -4,3 +4,4 @@ python-multipart==0.0.37
 pytest==9.2.0
 requests==2.34.2
 playwright==1.66.1
+pytest-cov==7.1.0

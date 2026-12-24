@@ -37,3 +37,12 @@ class LevelReport(BaseModel):
     warnings: list[ErrorItem] = []
     solve_note: str = ""
     report_url: str
+
+
+class BatchReport(BaseModel):
+    id: str
+    total: int
+    passed: int
+    failed: int
+    results: list[LevelReport] = []
+    report_url: str

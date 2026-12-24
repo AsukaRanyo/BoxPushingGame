@@ -19,6 +19,12 @@
 - 浏览器端规则与 `Tools/qa_toolkit`（Python）保持一致；Python 版还支持目录批量扫描、JSON/HTML 报告与 CI 退出码。
 - 运行浏览器端引擎测试：`node HtmlEditor/tests/qa_engine.test.js`（需 Node.js）。
 
+**一键启动与统一工作台（2026-12）**
+
+- 推荐双击项目根目录 `一键启动工作台.cmd`，浏览器打开 `http://127.0.0.1:8000/` 后点击“进入关卡编辑器”，或直接访问 `http://127.0.0.1:8000/editor/`。
+- Vue 3.5.48 已本地化到 `vendor/vue.global.prod.js`，无需外网 CDN；`index.html` 通过相对路径加载本地 Vue。
+- 工作台提供“一键校验项目全部关卡”“查看最新项目报告”以及批量 CSV 上传；编辑器中的“导出 CSV”仍保持原有格式，重新导入 UE DataTable 后生效。
+
 **Python 批量校验**
 
 在 BoxPushingGame 根目录下运行：

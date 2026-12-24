@@ -2,7 +2,7 @@
 
 > 更新：2026-12-24  
 > 定位：**测试开发作品项目**。不是“做一个小游戏”，而是围绕推箱子关卡数据做校验、可解性验证、自动化测试与质量报告。  
-> 当前状态：**v0.2 已合并进 BoxPushingGame**。Python 库 `Tools/qa_toolkit/`、FastAPI 服务 `Tools/qa_service/`、Web 上传/报告页、`HtmlEditor/qa-engine.js` 均已落地；`pytest -q` 共 **26 passed, 5 subtests passed**（16 单元 + 9 接口 + 1 Playwright UI）。5 个现有 CSV 关卡通过校验与可解性验证。
+> 当前状态：**v0.5 统一工作台**。Python 库 `Tools/qa_toolkit/`、FastAPI 服务 `Tools/qa_service/`、统一工作台（项目状态/一键校验全部关卡/批量上传/报告）、`/editor/` 关卡编辑器入口、GitHub Actions、Docker 配置与 Locust 压测均已落地；`pytest -q` 共 **31 passed, 5 subtests passed**（16 单元 + 12 接口 + 3 Playwright UI），pytest-cov 覆盖率 **84.62%**（阈值 75%）。5 个现有 CSV 关卡通过校验与可解性验证。Locust 固定负载：10 用户/20 秒、2337 请求、0 失败、119.98 req/s、P95 55 ms；Docker 本地无引擎，已加 CI 构建冒烟 job。
 
 ---
 
@@ -54,11 +54,15 @@ pushbox-qa-toolkit/
 - **合并升级**：`HtmlEditor` 新增“校验当前关卡”“导入 CSV”“质量面板”，编辑后自动失效校验，导出前自动重新校验；`Tools/run_qa.py` 与 `Content/Python/level_qa.py` 提供批量报告入口。
 - **v0.2 Web 服务**：`qa_service/app.py` 提供 `POST /api/levels/validate` 与 `GET /api/levels/{id}/report`；错误统一 `{code, message, x, y}`；报告落盘到 `Saved/QAReports/api/`；静态页提供上传、校验、查看与下载。
 - **v0.2 测试分层**：pytest + requests 接口用例 9 条（正常/空文件/缺列/未知类型/多玩家/箱数不等/无解/404/422），Playwright E2E 1 条（上传→校验→查看报告→下载），全部通过。
+- **v0.3 批量 Web + CI**：`POST /api/levels/validate-batch` 与 `GET /api/batches/{id}/report`；前端支持拖拽/多选 CSV、结果表、HTML/JSON 汇总下载；接口测试 11 条、Playwright UI 测试 2 条；`.github/workflows/qa.yml` 跑 pytest/pytest-cov、真实关卡校验并归档报告；提供 `Dockerfile` 与 `docker-compose.yml`。
+- **v0.4 Locust + Docker CI**：`locustfile.py`、`requirements-load.txt`；10 并发 20 秒实测 2337 请求、0 失败、119.98 req/s、P95 55 ms、P99 81 ms；CI 新增 `docker` job（compose config → build/up → health/API/页面冒烟 → down）。本机没有 Docker/WSL 且无管理员权限，Docker 尚未本地实际构建。
+- **v0.5 统一工作台**：`GET /api/project/status`、`POST /api/project/validate-all`；根路径 `/` 为工作台，含“进入关卡编辑器”“一键校验项目全部关卡”“查看最新项目报告”快捷入口，原批量上传/结果表保留；`/editor/` 挂载原 HtmlEditor，Vue 3.5.48 本地化到 `HtmlEditor/vendor/`；双击 `一键启动工作台.cmd` 自动启动并打开浏览器，`一键打开UE5工程.cmd` 通过 `.uproject` 关联启动。测试 31（16 单元 + 12 接口 + 3 UI），覆盖率 84.62%。
 
 ### 当前未做（不要写进已完成简历）
 
-- coverage 报告、GitHub Actions 工作流、Dockerfile、实际 CI badge
-- Vue 3 上传页（当前为轻量静态 HTML/JS）；Locust/k6 压测数据
+- GitHub 托管 runner 上的实际 CI 运行结果/badge（工作流已配置，本地等价步骤通过）
+- Docker 本地实际构建验证（本机未安装 Docker/WSL）；GitHub 托管 runner 实跑确认
+- Vue 3 上传页（当前为轻量静态 HTML/JS）
 - pytest-html / Allure 测试报告（当前保留业务 JSON/HTML 报告，未接测试报告插件）
 - 真实缺陷单（目前 5 个现有 CSV 关卡没有数据缺陷）
 
@@ -98,9 +102,9 @@ pushbox-qa-toolkit/
   - UI 自动化：Playwright 覆盖“上传→校验→查看报告→下载报告”
 - 报告：保留现有 JSON/HTML；可接入 pytest-html/Allure（可选）。
 
-**验收（已达成）**：uvicorn 启动，上传 5 个现有 CSV 关卡得到 5 个可解结果；接口用例 9 条（加 UI 1 条）= 26 项测试全绿。
+**验收（已达成）**：uvicorn 启动，上传 5 个现有 CSV 关卡得到 5 个可解结果；接口用例 12 条（加 UI 3 条）= 31 项测试全绿；pytest-cov 覆盖率 84.62%。
 
-### 第 3 阶段：Web 页面 + CI（Web/UI 已完成，CI 待做）
+### 第 3 阶段：Web 页面 + CI（已完成）
 
 - 前端：当前实现为轻量静态 HTML/CSS/JS 上传页（未使用 Vue 3）：
   - 批量拖入 CSV；
@@ -114,9 +118,11 @@ pushbox-qa-toolkit/
 
 **注意**：只有在真的配置成功后才在简历写“GitHub Actions 自动跑测试/归档报告”。
 
+**当前状态**：工作流 `.github/workflows/qa.yml` 已配置（pytest + pytest-cov + `Tools/run_qa.py` + artifact 上传 `Saved/QAReports/`、`Tools/coverage.xml`、`Tools/htmlcov/`；另有 `docker` job 执行 compose 配置检查、构建启动与冒烟）；本地已执行 QA job 等价命令，远端托管 runner 仍需 push 后确认。Docker 文件已通过 YAML 解析与 Dockerfile 静态解析；本机未安装 Docker，未做容器实际构建验证。
+
 ### 第 4 阶段：性能/稳定性 + 面试包装（约 1–2 天）
 
-- **性能**：Locust 或 k6 压测 `POST /api/levels/validate`，记录 100/500 个关卡请求的 TPS、P95、错误率。
+- **性能（已完成固定负载）**：Locust 场景见 `Tools/locustfile.py`；10 用户、2 用户/秒、20 秒实测 2337 请求、0 失败（0.00%）、119.98 req/s、平均 19.4 ms、中位 13 ms、P95 55 ms、P99 81 ms、最大 141 ms；分接口：validate（demo1）1067 请求/均值 14.1 ms/P95 47 ms，GET report 1064 请求/均值 21.8 ms/P95 63 ms，validate-batch（2 文件）206 请求/均值 34.7 ms/P95 59 ms。为单 worker 固定负载，不代表极限容量。
 - **测试数据**：保留真实关卡 + 正向/负向样例（合法、无解、重坐标、缺格、非法类型、多玩家、箱数不等、空文件）。
 - **演示视频**：60–90 秒：
   1. 编辑器里做一次错误关卡 → 上传 → 平台报错；
@@ -129,12 +135,12 @@ pushbox-qa-toolkit/
 ## 4. 建议的验收指标
 
 - 规则错误码：14 条；
-- 自动化测试：当前 26 passed + 5 subtests（16 单元 + 9 接口 + 1 Playwright UI）；
+- 自动化测试：当前 31 passed + 5 subtests（16 单元 + 12 接口 + 3 Playwright UI）；pytest-cov 覆盖率 84.62%（阈值 75%）；
 - 真实关卡：5/5 通过；
 - 最少推箱数：1 / 4 / 5 / 10 / 11（当前实测）；
 - CLI：error 返回非零退出码；
 - Web API：multipart 上传、JSON/HTML 报告、download、统一错误格式均已验证；
-- 后续（完成再写）：覆盖率、CI 状态、TPS/P95。
+- 后续（完成再写）：GitHub 托管 runner 的实际 CI 状态、Docker 实际构建验证。
 
 **所有指标都以实际运行结果为准；不要提前写未来功能。**
 
@@ -151,11 +157,13 @@ pushbox-qa-toolkit/
 - **关卡质量校验**：独立开发面向 UE DataTable CSV 的校验工具，实现表头/字段/坐标/网格完整性/玩家数量/箱子与目标数量/关卡号一致性等 14 类错误码，支持目录批量扫描与终端/JSON/HTML 报告；5 个现有 CSV 关卡完成校验。
 - **可解性验证**：实现基于玩家可达性压缩的推箱 BFS（状态=玩家位置+箱子集合，角落死锁剪枝），输出可解性、最少推箱数与搜索状态数；5 个现有 CSV 关卡均通过，最少推箱数分别为 1/4/5/10/11。
 - **Web 服务**：基于 FastAPI 封装 `qa_toolkit`，提供 `POST /api/levels/validate`（multipart 上传 CSV）与 `GET /api/levels/{id}/report`（JSON/HTML/download）；错误/警告统一为 `{code, message, x, y}`，报告落盘到 `Saved/QAReports/api/`。
-- **测试分层**：pytest + requests 接口测试 9 条（正常、空文件、缺列、未知类型、多玩家、箱数不等、无解、404、422）；Playwright UI 自动化 1 条覆盖“上传→校验→查看报告→下载报告”；`pytest -q` 共 **26 passed, 5 subtests passed**。
+- **测试分层**：pytest + requests 接口测试 12 条（含批量与项目一键校验）；Playwright UI 自动化 3 条覆盖“批量上传/拖拽→校验→查看报告→下载 HTML/JSON”以及统一工作台的一键校验和编辑器入口；`pytest -q` 共 **31 passed, 5 subtests passed**，pytest-cov 覆盖率 84.62%。
+- **CI / 工程化**：GitHub Actions `.github/workflows/qa.yml` 运行真实关卡校验、pytest + pytest-cov 并归档 JSON/HTML 与覆盖率报告；另有 Docker job（compose config → up --build → 健康/API/页面冒烟 → down）；提供 `.dockerignore`、`Dockerfile`、`docker-compose.yml`。
+- **性能压测**：Locust 固定负载 10 用户/20 秒，2337 请求、0 失败、119.98 req/s、P95 55 ms、P99 81 ms、最大 141 ms；结果在 `Saved/LoadTests/`。
 
 ### 诚实边界
 
-- 当前已接入 FastAPI、pytest、requests、Playwright（Chrome/Edge channel）；**未接入** GitHub Actions、coverage、Docker、Locust、Allure/pytest-html。
+- 当前已接入 FastAPI、pytest、requests、Playwright、pytest-cov、GitHub Actions 工作流、Locust 压测，并提供 Docker 配置与 CI 构建 job；**未实际验证** GitHub 托管 runner 与 Docker 构建（本机无 Docker/WSL/管理员权限），**未接入** Allure/pytest-html。
 - 上传页为轻量静态 HTML/JS（不是 Vue 3）；已有 `HtmlEditor/qa-engine.js` 是独立的浏览器端校验，不要写成“Vue 3 上传页已完成”。
 - 项目不包含“真实用户数/完课率”等无依据指标。
 
@@ -164,14 +172,14 @@ pushbox-qa-toolkit/
 1. **背景**：做 UE 关卡编辑器导出 CSV，手工检查玩家、箱子、目标、重坐标、无解关卡很麻烦。
 2. **方案**：parser → rules → solver → report → CLI；错误码化、可回归、可 CI。
 3. **难点**：BFS 状态空间压缩和角落死锁；如何区分结构错误与无解；`solvable=None` 和 `False` 区别。
-4. **结果**：26 项测试全过，5 个现有 CSV 关卡通过，最少推箱数 1/4/5/10/11，HTML/JSON 报告可查；Web API 与 UI 流程已验证。
-5. **不足/下一步**：尚未接 coverage、GitHub Actions、Docker、压测、Allure/pytest-html；这些是继续补强的方向。
+4. **结果**：31 项测试全过，覆盖率 84.62%，5 个现有 CSV 关卡通过，最少推箱数 1/4/5/10/11，HTML/JSON 报告可查；统一工作台的一键校验与编辑器入口已验证。
+5. **不足/下一步**：GitHub 托管 runner 实际运行、Docker 构建、Allure/pytest-html 仍待补强；固定负载压测已完成，但未做极限/soak 测试。
 
 ---
 
 ## 6. 下一步执行顺序（最短路径）
 
-1. 加 coverage（pytest-cov）与 GitHub Actions，归档测试与业务报告。
-2. 接 pytest-html/Allure（可选）、Docker；Locust/k6 压测一次，记录真实 TPS/P95。
+1. 把当前改动 push 后确认 GitHub Actions 实际运行并归档 artifact；安装 Docker Desktop 后实际构建镜像并跑 docker job 等价步骤。
+2. 接 pytest-html/Allure（可选）；可继续做更高并发/更长时间的 Locust 压测。
 3. 录屏：上传非法 CSV 触发错误 → 修复 → 通过 → 查看/下载报告。
-4. 把 API、接口测试 9 条、Playwright 1 条、26 项测试写进简历（已回填到测试开发版简历）。
+4. 把统一工作台、接口测试 12 条、Playwright 3 条、31 项测试、84.62% 覆盖率写进简历。
