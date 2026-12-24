@@ -78,13 +78,26 @@ BoxPushingGame 是一个基于 Unreal Engine 5 的简易推箱子（箱子推动
 > 以上命令按 **CMD** 语法给出；不要把 PowerShell 的 `&` 调用符复制进 CMD（会报“此时不应有 &。”）。在 PowerShell 中需要把可执行文件路径放在调用符 `&` 之后，或改用 `.\` 相对路径直接执行。
 
 **已知问题**
+<<<<<<< HEAD
 - 在部分机器上，Epic Launcher/编辑器启动时可能卡在 "初始化 Python"；如果遇到该问题，可尝试使用任务管理器结束与 UE5 相关的 Python 进程（或全部 Python），然后重新启动编辑器。
 - 若 `pip install` 报 `Fatal error in launcher: Unable to create process using ... Python311\\python.exe`：这是旧 Python 3.11 卸载/移动后留下的失效 pip launcher，不是项目问题。不要再用裸 `pip`/`pip3`；使用项目内 `Tools\.venv\Scripts\python.exe -m pip ...`，或重新安装官方 Python 3.12 并清理 PATH 中的 Python311 残留。
 
 **贡献与扩展建议**
 - 可扩展的方向：计时/计步评分系统、AI 干扰、CI 工作流、Locust/k6 性能压测、pytest-html/Allure 测试报告。
 - 若要贡献代码：在创建分支后修改 `Source/` 中的 C++ 源文件并提交 Pull Request；对 Blueprint/资源改动请一并包含必要的说明和测试步骤。
+=======
+- 在部分机器上，Epic Launcher/编辑器启动时可能卡在 "初始化 Python"；如果遇到该问题，可尝试使用任务管理器结束与 UE5 相关的 Python 进程（或全部 Python），即可快速打开。
+
+**贡献与扩展建议**
+- 可扩展的方向：添加关卡目标（如箱子推到指定位置判定胜利）、计时/计步评分系统、AI 干扰、关卡编辑器工具、关卡/数据的自动化生成脚本。
+>>>>>>> c09139d88a8986ff63784dcbc60cdc39421b5780
 
 **参考**
 - 项目文件：`BoxPushingGame.uproject`（项目配置）
 - 编辑器脚本：`Content/Python/`（查看 `level_creator.py`、`DataTableCreator.py`）
+<<<<<<< HEAD
+=======
+
+**视频演示**
+- 【UE5.5推箱子小游戏以及其编辑器工具演示】https://www.bilibili.com/video/BV1doJg6kEG4?vd_source=e892ed89b31252b063298bc740fa6be6
+>>>>>>> c09139d88a8986ff63784dcbc60cdc39421b5780
